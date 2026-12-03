@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#151c2c" />
+    <title>DataCourt · Agent Office</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="DataCourt home"
+        ><span class="brand-icon">D<span>c</span></span
+        >DataCourt<span class="brand-divider"></span
+        ><span class="workspace-name">Agent Office</span></a
+      >
+      <div class="top-actions">
+        <span class="connection" id="connection">Connecting to Python</span
+        ><button class="quiet" id="guideButton">How it works</button>
+      </div>
+    </header>
+    <main>
+      <section class="intro">
+        <div>
+          <p class="eyebrow">A LITTLE OFFICE. A BIG QUESTION.</p>
+          <h1>Can we trust this result?</h1>
+          <p class="subtitle">
+            Give the team a case. Watch them investigate, experiment, and check
+            the repair.
+          </p>
+        </div>
+        <div class="prototype-label">
+          <span class="mini-spark">✦</span>
+          <div>
+            Research prototype<small
+              >Deterministic agents · real Python runs</small
+            >
+          </div>
+        </div>
+      </section>
+
+      <form id="runForm" class="controls">
+        <label
+          >Investigation<select id="scenario" name="scenario">
+            <option value="combined">Both leakage flaws</option>
+            <option value="duplicates">Duplicate records</option>
+            <option value="target-leakage">Post-outcome feature</option>
+            <option value="clean">Clean control</option>
+          </select></label
+        >
+        <label
+          >Classifier<select id="model" name="model">
+            <option value="tree">Decision tree</option>
+            <option value="logistic">Logistic regression</option>
+            <option value="forest">Random forest</option>
+          </select></label
+        >
+        <label class="seed-field"
+          >Random seed<input
+            id="seed"
+            name="seed"
+            type="number"
+            min="0"
+            max="4294967295"
+            step="1"
+            value="42"
+            required
+        /></label>
+        <div class="case-note">
+          <span class="case-icon">▤</span
+          ><span
+            >1,000 generated records<small
+              >Same 300 test records throughout</small
+            ></span
+          >
+        </div>
+        <button class="primary" id="runButton" type="submit" disabled>
+          <span class="play-icon">▶</span>Run investigation
+        </button>
+      </form>
+      <p class="error-banner" id="error" role="alert" hidden></p>
+
+      <section class="workspace">
+        <div class="office-panel panel">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">THE TEAM</span>
+              <h2>Inside the agent office</h2>
+            </div>
+            <span class="run-state" id="runState">Ready for a case</span>
+          </div>
+          <div
+            class="office"
+            id="office"
+            aria-label="Five agent characters at their desks. Select an agent to inspect its work."
+          >
+            <div class="office-window">
+              <div class="skyline"></div>
+              <span></span>
+            </div>
+            <div class="wall-sign">
+              DataCourt <span>evidence first, always.</span>
+            </div>
+            <div class="wall-clock"><i></i><b></b></div>
+            <div class="plant plant-left"><span>✦</span><i></i></div>
+            <div class="office-rug">
+              <span>THE EVIDENCE TABLE</span>
+              <div class="case-folder" id="caseFolder">
+                ?<small>CASE FILE</small>
+              </div>
+              <div class="handoff" id="handoff">✦</div>
+            </div>
+            <div id="stations"></div>
+            <span class="office-caption"
+              >Click a teammate to see their evidence</span
+            >
+          </div>
+          <div class="walkthrough">
+            <div>
+              <span class="walkthrough-icon">◷</span
+              ><span id="playbackLabel"
+                >Live execution<small id="playbackHint"
+                  >Run a case, then replay it at your own pace.</small
+                ></span
+              >
+            </div>
+            <div class="playback-actions">
+              <button id="replayButton" class="secondary" disabled>
+                Replay walkthrough</button
+              ><button id="stepButton" class="quiet" disabled>Next step</button
+              ><button id="liveButton" class="quiet" hidden>
+                Show final result
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="evidence-panel panel">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">AGENT NOTEBOOK</span>
+              <h2 id="agentTitle">Meet your investigators</h2>
+            </div>
+            <button
+              class="follow-button active"
+              id="followButton"
+              title="Automatically select the agent currently working"
+              aria-pressed="true"
+            >
+              Follow activity
+            </button>
+          </div>
+          <div class="agent-profile">
+            <div id="profileAvatar" class="profile-avatar"></div>
+            <div>
+              <h3 id="agentName">Pip</h3>
+              <p id="agentRole">Data detective</p>
+            </div>
+            <span class="agent-status" id="agentStatus">On standby</span>
+          </div>
+          <p id="agentDescription" class="agent-description"></p>
+          <div class="note-card">
+            <span class="note-heading" id="noteHeading">MY ASSIGNMENT</span>
+            <p id="agentMessage">
+              I’ll compare the training and test records and look for exact
+              overlap.
+            </p>
+            <div id="agentEvidence"></div>
+          </div>
+          <div
+            class="workflow-track"
+            id="workflowTrack"
+            aria-label="Workflow progress"
+          ></div>
+          <p class="scope-note">
+            These characters represent software roles. This version uses a fixed
+            checklist, with no LLM calls or autonomous debate.
+          </p>
+        </aside>
+      </section>
+
+      <section class="results-section">
+        <div class="section-title">
+          <div>
+            <span class="section-kicker">FOLLOW THE EVIDENCE</span>
+            <h2>What changed after each experiment?</h2>
+          </div>
+          <button id="downloadButton" class="secondary" disabled>
+            Download JSON report
+          </button>
+        </div>
+        <div class="score-cards" id="scoreCards"></div>
+        <div class="conclusion" id="conclusion">
+          <span>✦</span>
+          <p>
+            A perfect score can hide an imperfect experiment. Run the case to
+            find out what the team discovers.
+          </p>
+        </div>
+      </section>
+
+      <section class="log-panel panel">
+        <div class="panel-heading">
+          <div>
+            <span class="section-kicker">FROM THE PYTHON ENGINE</span>
+            <h2>Investigation journal</h2>
+          </div>
+          <span id="eventCount" class="muted">No events yet</span>
+        </div>
+        <ol id="journal">
+          <li class="empty-log">The team is waiting for its first case.</li>
+        </ol>
+      </section>
+      <footer>
+        <span>DataCourt · Learn what went wrong, and why.</span
+        ><span
+          >Checks cover exact overlap and declared unavailable features.</span
+        >
+      </footer>
+    </main>
+    <dialog id="guide">
+      <button
+        class="dialog-close quiet"
+        id="closeGuide"
+        aria-label="Close guide"
+      >
+        ✕
+      </button>
+      <p class="eyebrow">YOUR FIVE-MINUTE FACULTY DEMO</p>
+      <h2>Let the office tell the story.</h2>
+      <ol>
+        <li>
+          <strong>Choose “Both leakage flaws”.</strong> The generated case
+          deliberately contains overlap and an answer-revealing input.
+        </li>
+        <li>
+          <strong>Run the investigation.</strong> The Python agents inspect
+          data, train actual classifiers, and stream their evidence.
+        </li>
+        <li>
+          <strong>Replay the walkthrough.</strong> Pause or use Next step to
+          explain what each character found.
+        </li>
+        <li>
+          <strong>Compare the experiment scores.</strong> One flaw can mask
+          another. A lower score after repairs can be more honest.
+        </li>
+        <li>
+          <strong>Show verification and the clean control.</strong> Explain that
+          passing these specific checks is not a guarantee that every possible
+          ML flaw is absent.
+        </li>
+      </ol>
+      <p class="scope-note">
+        The research extension is adaptive experiment selection and LLM
+        reasoning. This GUI demonstrates the deterministic baseline already
+        implemented.
+      </p>
+      <button class="primary" id="guideReady">Meet the team</button>
+    </dialog>
+  </body>
+</html>

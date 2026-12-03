@@ -11,12 +11,23 @@ from datacourt.workflow import investigate
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Investigate a seeded tabular classification case")
-    parser.add_argument("command", choices=["demo"])
-    parser.add_argument("--scenario", choices=SCENARIOS, default="combined")
-    parser.add_argument("--model", choices=MODELS, default="tree")
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output", type=Path)
+    commands = parser.add_subparsers(dest="command", required=True)
+    demo = commands.add_parser("demo", help="Run a synthetic case in the terminal")
+    demo.add_argument("--scenario", choices=SCENARIOS, default="combined")
+    demo.add_argument("--model", choices=MODELS, default="tree")
+    demo.add_argument("--seed", type=int, default=42)
+    demo.add_argument("--output", type=Path)
+    gui = commands.add_parser("gui", help="Open the animated agent office")
+    gui.add_argument("--port", type=int, default=8765)
+    gui.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
+    if args.command == "gui":
+        from datacourt.gui import serve
+        try:
+            serve(args.port, open_browser=not args.no_browser)
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"Could not open DataCourt: {error}\nTry a different --port.\n")
+        return 0
     report = investigate(make_case(args.scenario, args.seed), args.model)
     text = json.dumps(report, indent=2, allow_nan=False) + "\n"
     if args.output:
