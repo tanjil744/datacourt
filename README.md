@@ -60,6 +60,59 @@ After the run, use **Replay walkthrough**, **Pause replay**, and **Next step** f
 faculty demonstration. Replay uses recorded evidence and does not retrain models.
 Compare the four experiment cards and download the complete JSON report.
 
+The office now includes typing hands, head movements, blinking, moving tools, and
+walking evidence handoffs. **Animate a recorded walkthrough after each run** is on
+by default so fast operations remain visible. Recorded playback is labeled; it does
+not slow or fabricate the computation. Turn off **Character movement** for a still
+view. Your operating system's reduced-motion preference is also respected.
+
+## Test your own model
+
+Choose **Case source → Your model and CSVs** in the GUI. Select a fitted `.skops`
+model, a training CSV, and a test CSV. Enter the exact target-column name and,
+optionally, list feature names unavailable at prediction time (one per line).
+Then click **Run investigation**.
+
+Supported models are fitted scikit-learn `LogisticRegression`,
+`DecisionTreeClassifier`, or `RandomForestClassifier`, either directly or in a
+two-step `StandardScaler` pipeline. Features must be finite numeric values, with
+the same names and order in both splits; the model must expect those features.
+The target labels must be 0 and 1. Limits are 10 MB for the model, 2 MB / 10,000 rows
+per CSV, 100 features, 1,000 trees, and 10,000 training iterations.
+
+Export from the environment where you trained the model:
+
+```python
+import skops.io as sio
+sio.dump(my_trained_model, "my_model.skops")
+# If using pandas, include the target in each split and omit the index:
+# train_data.to_csv("train.csv", index=False)
+# test_data.to_csv("test.csv", index=False)
+```
+
+Use the same scikit-learn version as DataCourt (shown in the upload form). Pickle,
+joblib, uploaded Python code, custom estimators, neural/image/language models, and
+arbitrary preprocessing pipelines are not accepted. The loader inspects skops types;
+only its defaults and the specifically reviewed sklearn internal `Tree` type are trusted.
+See [sklearn persistence](https://scikit-learn.org/stable/model_persistence.html)
+and [skops persistence](https://skops.readthedocs.io/en/stable/persistence.html).
+
+**Evaluation only (default):** the actual uploaded fitted model predicts the test
+records. Agents inspect the declared train/test data and propose repairs. The
+report is marked `evaluation_only`; no repair is executed or certified.
+
+**Also run repair experiments:** DataCourt also retrains fresh copies of the
+uploaded configuration and compares interventions with that **refit baseline**.
+The originally uploaded model's score appears separately. For these copies, unset
+`random_state` values use the selected seed, `n_jobs` uses one CPU, and pipeline caching is disabled. The uploaded
+fitted object remains unchanged. Training provenance cannot be proven from a model
+file and CSVs, so that limitation is recorded in both modes.
+
+For a ready-made example, run `python examples/export_upload_case.py`. Upload the
+three files in `data/upload-example`, set target to `target`, and declare
+`post_outcome_result` unavailable. The files are generated locally, not committed.
+Uploaded file contents stay in memory on this local server and are not saved to GitHub.
+
 The app runs locally with the Python standard library; no additional GUI dependency,
 API key, external image service, or internet connection is required after installation.
 Use `python -m datacourt gui --port 8766` if the default port is occupied, or
@@ -91,6 +144,7 @@ src/datacourt/agents.py      Inspection, intervention, training, verification
 src/datacourt/workflow.py    Fixed-checklist orchestration and evidence report
 src/datacourt/cli.py         Command-line demo
 src/datacourt/gui.py         Local server with actual workflow event streaming
+src/datacourt/uploads.py     Inspected model loading and numeric CSV validation
 src/datacourt/web/           Animated office, evidence notebooks, replay, result cards
 tests/                      Clean controls, faults, repairs, reproducibility, CLI
 docs/                       Architecture, evaluation plan, six-week roadmap
@@ -105,7 +159,7 @@ The auditor relies on trustworthy metadata; it does not discover arbitrary proxi
 Verification means the implemented checks passed, not that a model is universally valid.
 Removing contaminated training rows is a benchmark intervention, not an unbiased
 procedure for redesigning a real evaluation after viewing its holdout data.
-Real-data adapters, additional fault types, LLM agents, and research comparisons remain planned.
+Broader real-data adapters, additional fault types, LLM agents, and research comparisons remain planned.
 
 See [architecture](docs/architecture.md), [evaluation](docs/evaluation.md), and
 [roadmap](docs/roadmap.md). Generated reports and local data are ignored by Git.

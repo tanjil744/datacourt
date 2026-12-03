@@ -13,6 +13,10 @@ An early local GUI is now implemented: the animated Agent Office streams actual
 baseline events and supports evidence replay. The final research report, presentation,
 and broader reproducibility package remain planned.
 
-Next implementation task: define a real-data case adapter with explicit target,
-feature availability, split provenance, and an untouched outer evaluation set.
+The initial upload adapter now accepts supported fitted sklearn models plus numeric
+train/test CSVs, with evaluation-only and separate refit experiments. Character
+movement and automatic labeled evidence playback are implemented in the local GUI.
+
+Next implementation task: extend adapters to more preprocessing and data types,
+capture stronger split provenance, and add an untouched outer evaluation set.
 Keep commits focused and run `python -m pytest -q` before pushing.

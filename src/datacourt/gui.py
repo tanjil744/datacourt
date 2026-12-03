@@ -6,10 +6,12 @@ import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
+from importlib.metadata import version
 
 from datacourt.agents import MODELS
 from datacourt.cases import SCENARIOS, make_case
 from datacourt.workflow import investigate
+from datacourt.uploads import MAX_UPLOAD_BYTES, prepare_upload
 
 
 class OfficeServer(ThreadingHTTPServer):
@@ -51,7 +53,8 @@ class OfficeHandler(BaseHTTPRequestHandler):
             self._json(403, {"error": "Open this app using its localhost address."})
             return
         if self.path == "/api/health":
-            self._json(200, {"status": "ok", "engine": "DataCourt Python", "mode": "deterministic"})
+            self._json(200, {"status": "ok", "engine": "DataCourt Python", "mode": "deterministic",
+                             "sklearn_version": version("scikit-learn")})
             return
         assets = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
@@ -67,18 +70,19 @@ class OfficeHandler(BaseHTTPRequestHandler):
         if not self._allowed_request():
             self._json(403, {"error": "Requests must come from this local app."})
             return
-        if self.path != "/api/run":
+        if self.path not in ("/api/run", "/api/upload-run"):
             self._json(404, {"error": "Not found"})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length < 1 or length > 2048 or self.headers.get("Content-Type") != "application/json":
-                raise ValueError("Send a small JSON configuration.")
+            upload = self.path == "/api/upload-run"
+            if length < 1 or length > (MAX_UPLOAD_BYTES if upload else 2048) or self.headers.get("Content-Type") != "application/json":
+                raise ValueError("Upload is too large or is not a JSON configuration.")
             config = json.loads(self.rfile.read(length))
-            if not isinstance(config, dict) or set(config) - {"scenario", "model", "seed"}:
+            if not isinstance(config, dict) or (not upload and set(config) - {"scenario", "model", "seed"}):
                 raise ValueError("Invalid run configuration.")
             scenario, model, seed = config.get("scenario", "combined"), config.get("model", "tree"), config.get("seed", 42)
-            if scenario not in SCENARIOS or model not in MODELS:
+            if not upload and (scenario not in SCENARIOS or model not in MODELS):
                 raise ValueError("Choose one of the supported scenarios and models.")
             if type(seed) is not int or not 0 <= seed <= 4294967295:
                 raise ValueError("Seed must be a whole number from 0 to 4294967295.")
@@ -96,9 +100,22 @@ class OfficeHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
 
             try:
-                investigate(make_case(scenario, seed), model, on_event=publish)
+                if upload:
+                    publish({"sequence": 0, "agent": "office", "state": "loading",
+                             "message": "Inspecting your model file and validating the two CSV splits.", "data": {}})
+                    try:
+                        case, estimator, metadata = prepare_upload(config)
+                    except ValueError as error:
+                        publish({"agent": "office", "state": "error", "message": str(error), "data": {}})
+                        return
+                    investigate(case, metadata["model_type"], on_event=publish, estimator=estimator,
+                                upload_metadata=metadata, retrain=config.get("retrain", False))
+                else:
+                    investigate(make_case(scenario, seed), model, on_event=publish)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass
+            except ValueError as error:
+                publish({"agent": "office", "state": "error", "message": str(error), "data": {}})
             except Exception:
                 traceback.print_exc()
                 publish({"agent": "office", "state": "error", "message": "The investigation could not finish. Check the terminal and try again.", "data": {}})

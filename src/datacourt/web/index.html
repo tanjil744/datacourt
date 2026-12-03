@@ -43,6 +43,12 @@
 
       <form id="runForm" class="controls">
         <label
+          >Case source<select id="inputMode" aria-label="Case source">
+            <option value="demo">Built-in demo</option>
+            <option value="upload">Your model and CSVs</option>
+          </select></label
+        >
+        <label
           >Investigation<select id="scenario" name="scenario">
             <option value="combined">Both leakage flaws</option>
             <option value="duplicates">Duplicate records</option>
@@ -68,7 +74,7 @@
             value="42"
             required
         /></label>
-        <div class="case-note">
+        <div class="case-note" id="caseNote">
           <span class="case-icon">▤</span
           ><span
             >1,000 generated records<small
@@ -80,6 +86,117 @@
           <span class="play-icon">▶</span>Run investigation
         </button>
       </form>
+      <section id="uploadPanel" class="upload-panel panel" hidden>
+        <div class="panel-heading">
+          <div>
+            <span class="section-kicker">BRING YOUR OWN CASE</span>
+            <h2>Test your trained model</h2>
+          </div>
+          <span class="upload-badge">Files stay on this computer</span>
+        </div>
+        <div class="upload-grid">
+          <label
+            >Trained model (.skops)<input
+              id="modelFile"
+              type="file"
+              accept=".skops"
+            /><small
+              >Up to 10 MB · logistic regression, decision tree, random forest,
+              or StandardScaler + one of these.</small
+            ></label
+          >
+          <label
+            >Training split (.csv)<input
+              id="trainFile"
+              type="file"
+              accept=".csv,text/csv"
+            /><small
+              >Up to 2 MB and 10,000 rows. Include the target column.</small
+            ></label
+          >
+          <label
+            >Test split (.csv)<input
+              id="testFile"
+              type="file"
+              accept=".csv,text/csv"
+            /><small
+              >Same numeric feature names and order as training. Labels must be
+              0 and 1.</small
+            ></label
+          >
+          <label
+            >Target column<input
+              id="targetColumn"
+              type="text"
+              value="target"
+              placeholder="e.g. target"
+              maxlength="200"
+            /><small
+              >Enter the exact CSV column that contains the true labels.</small
+            ></label
+          >
+          <label
+            >Unavailable at prediction time<textarea
+              id="unavailableColumns"
+              rows="2"
+              placeholder="Optional: one feature name per line"
+            ></textarea
+            ><small
+              >Declare known post-outcome inputs. DataCourt cannot infer
+              availability from names alone.</small
+            ></label
+          >
+          <div class="upload-options">
+            <label class="toggle-label"
+              ><input id="refitUploaded" type="checkbox" />Also run repair
+              experiments on fresh model copies</label
+            >
+            <p>
+              Without this option, DataCourt scores your fitted model and
+              proposes repairs. Original training provenance cannot be verified.
+            </p>
+          </div>
+        </div>
+        <details class="export-help">
+          <summary>How do I export my model?</summary>
+          <p>
+            In the environment where you trained your model, install
+            <code>skops</code>, then export the fitted object:
+          </p>
+          <pre><code>import skops.io as sio
+sio.dump(my_trained_model, "my_model.skops")</code></pre>
+          <p>
+            Export CSVs with a header and no index column. Match this app’s
+            scikit-learn version:
+            <strong id="runtimeVersion">checking…</strong>. Pickle, joblib,
+            custom Python code, image models and language models are not
+            supported here.
+          </p>
+        </details>
+        <div class="upload-submit">
+          <button
+            class="primary"
+            id="uploadRunButton"
+            type="submit"
+            form="runForm"
+            disabled
+          >
+            Run my model
+          </button>
+        </div>
+        <p class="upload-summary" id="uploadSummary">
+          Choose your three files, then use Run investigation above.
+        </p>
+      </section>
+      <div class="presentation-options">
+        <label class="toggle-label"
+          ><input id="autoWalkthrough" type="checkbox" checked />Animate a
+          recorded walkthrough after each run</label
+        ><label class="toggle-label"
+          ><input id="characterMotion" type="checkbox" checked />Character
+          movement</label
+        >
+      </div>
       <p class="error-banner" id="error" role="alert" hidden></p>
 
       <section class="workspace">
