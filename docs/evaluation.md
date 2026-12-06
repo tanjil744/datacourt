@@ -34,6 +34,14 @@ and is not the final outer-holdout protocol.
 - Final performance on the untouched outer holdout, including balanced accuracy and F1.
 
 Run multiple dataset and model seeds, report distributions and uncertainty, and
-include failure cases. Compare ablations without debate, without adaptive scheduling,
+include failure cases. `datacourt benchmark` already does this for the baseline: each
+scenario × model is repeated over seeds, with 95% t-intervals for scores and changes,
+per-code finding rates, and the number of clean controls with any finding. Every test
+metric also carries a bootstrap 95% interval over test records.
+
+The first four scenarios were designed together with the first detectors, so detection on
+them is not evidence of generality. The near-duplicate, undeclared-proxy and discrete clean
+cases were added as checks the original detectors failed. New fault types should be
+written before the detectors that target them, and kept in a held-out set. Compare ablations without debate, without adaptive scheduling,
 and without verification. Do not call this project novel or better than prior methods
 until a literature review and these comparisons support that claim.

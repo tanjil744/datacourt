@@ -23,7 +23,20 @@ before checking overlap again, since column removal may expose additional duplic
 
 The report separates structural evidence from measured score changes. A structural
 flaw can exist without a score change, particularly when flaws mask each other.
-Verification reruns training and checks invariants; it is scoped to these rules.
+
+Detection does not depend on metadata alone. Overlap uses nearest-neighbour matching in
+training-standardized units (tolerance 1e-6) over the features available at prediction
+time, and is compared with the within-training match rate so that naturally repeated
+rows in discrete data are not mistaken for copies. A single-feature cross-validation
+screen flags label proxies that the metadata does not declare. After the baseline, the
+experiment agent compares the test score with cross-validation on the training split.
+
+Verification has two tiers. Repair checks confirm that the repair did what it claims, and
+can fail only if the repair is wrong. Independent checks (overlap beyond chance, suspected
+proxies, test-versus-CV agreement) gather evidence the repair cannot guarantee; failing
+one yields `needs_review` rather than `passed`. Heuristic findings such as suspected
+proxies or copies in discrete data are reported for a person to decide, never fixed
+silently.
 
 ## Local GUI
 

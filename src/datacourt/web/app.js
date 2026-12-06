@@ -64,7 +64,7 @@ const agents = [
     assignment:
       "I’ll check the repaired split and features, preserve evaluation records, and independently rerun training.",
     description:
-      "Clover checks the work against four explicit conditions. A pass applies to these checks, not to every possible ML problem.",
+      "Clover runs four repair checks and three independent checks. Failing an independent check means a person should review the case. A pass applies to these checks, not to every possible ML problem.",
   },
 ];
 const experimentNames = {
@@ -72,13 +72,18 @@ const experimentNames = {
   uploaded: "Uploaded fitted model",
   remove_overlap: "Remove overlap",
   drop_unavailable: "Remove outcome feature",
+  drop_suspected_proxies: "Drop suspected proxy",
   repaired: "Combined repair",
 };
 const checkNames = {
-  no_exact_split_overlap: "No exact split overlap",
+  removable_overlap_removed: "Copied records removed",
   no_declared_unavailable_features: "No declared unavailable inputs",
   evaluation_rows_preserved: "Same evaluation records",
   rerun_matches: "Independent rerun matches",
+  no_overlap_beyond_chance: "No overlap beyond chance (independent)",
+  no_suspected_target_proxies: "No suspected label proxies (independent)",
+  test_score_consistent_with_cross_validation:
+    "Test score agrees with cross-validation (independent)",
 };
 let events = [],
   latest = {},
@@ -251,12 +256,9 @@ function renderProfile() {
     if (!data.findings.length)
       message =
         a.id === "data_detective"
-          ? "I found no exact feature-row overlap between training and testing."
-          : "The metadata declares no features unavailable at prediction time.";
-    else if (a.id === "data_detective")
-      message = `I found ${data.findings[0].evidence.training_rows} training rows that also appear in the test split. Let’s test how much this affects the score.`;
-    else
-      message = `The metadata says ${data.findings[0].evidence.features.join(", ")} is unavailable at prediction time. This input should be removed.`;
+          ? "I found no copied records between training and testing."
+          : "No feature is declared unavailable, and no single feature predicts the label suspiciously well.";
+    else message = data.findings.map(describeFinding).join(" ");
   }
   $("agentStatus").textContent =
     replaying && event
@@ -295,17 +297,35 @@ function renderProfile() {
         "evidence-detail",
         data.proposal.length
           ? data.proposal.join(". ")
-          : "No repair proposed for the two supported flaw types.",
+          : "No repair proposed for the supported flaw types.",
       ),
     );
+}
+
+function describeFinding(finding) {
+  const e = finding.evidence;
+  if (finding.code === "train_test_overlap")
+    return e.removable
+      ? `I found ${e.training_rows} training rows that match test rows. Let’s test how much this affects the score.`
+      : `${e.training_rows} training rows match test rows, more than chance (${percentage(e.chance_rate)}) explains. Identical rows are common in this data, so only record IDs can separate copies.`;
+  if (finding.code === "unavailable_features")
+    return `The metadata says ${e.features.join(", ")} is unavailable at prediction time. This input should be removed.`;
+  if (finding.code === "suspected_target_proxy")
+    return `${Object.keys(e.features).join(", ")} predicts the label almost perfectly on its own. That looks like a leak, but only a person can confirm it.`;
+  if (finding.code === "optimistic_test_score")
+    return `The test score (${percentage(e.test_balanced_accuracy)}) is well above cross-validation on training data (${percentage(e.cv_balanced_accuracy)}).`;
+  return finding.explanation;
 }
 
 function renderScores() {
   $("scoreCards").replaceChildren();
   const names = ["baseline", "remove_overlap", "drop_unavailable", "repaired"];
+  if (displayedExperiments.drop_suspected_proxies)
+    names.splice(3, 0, "drop_suspected_proxies");
   if (displayedExperiments.uploaded || report?.input_type === "uploaded")
     names.unshift("uploaded");
   $("scoreCards").classList.toggle("has-upload", names.length === 5);
+  $("scoreCards").classList.toggle("count-6", names.length === 6);
   for (const name of names) {
     const exp = displayedExperiments[name];
     const card = element(
@@ -338,7 +358,11 @@ function renderScores() {
     card.append(bar);
     let foot = "Waiting for this experiment";
     if (exp)
-      foot = `Balanced: ${percentage(exp.metrics.balanced_accuracy)} · F1: ${exp.metrics.f1.toFixed(3)}`;
+      foot = `Balanced: ${percentage(exp.metrics.balanced_accuracy)}${
+        exp.metrics.balanced_accuracy_ci95
+          ? ` (95% CI ${exp.metrics.balanced_accuracy_ci95.map(percentage).join("–")})`
+          : ""
+      } · F1: ${exp.metrics.f1.toFixed(3)}`;
     else if (report && !running && !replaying)
       foot =
         report.verification.status === "evaluation_only"
@@ -395,19 +419,22 @@ function finishPresentation(value) {
       `Your fitted model scored ${percentage(value.experiments[0].metrics.accuracy)} on your test CSV. ${value.findings.length} supported structural flaw(s) found in the supplied data. Repairs were proposed only; original training provenance and repair correctness were not verified.`;
     return;
   }
+  const status = value.verification.status;
   $("caseFolder").firstChild.textContent =
-    value.verification.status === "passed" ? "✓" : "!";
+    status === "passed" ? "✓" : status === "needs_review" ? "?" : "!";
   const before = value.experiments[0].metrics.accuracy,
     after = value.experiments.at(-1).metrics.accuracy;
   let summary = value.findings.length
-    ? `The team found ${value.findings.length} structural flaw${value.findings.length === 1 ? "" : "s"}. Accuracy changed from ${percentage(before)} to ${percentage(after)} after repair. `
+    ? `The team found ${value.findings.length} issue${value.findings.length === 1 ? "" : "s"}. Accuracy changed from ${percentage(before)} to ${percentage(after)} after repair. `
     : value.input_type === "uploaded"
-      ? "Neither supported flaw was detected in your CSVs. "
-      : "Clean control: neither supported flaw was detected. ";
+      ? "No supported flaw was detected in your CSVs. "
+      : "Clean control: no supported flaw was detected. ";
   summary +=
-    value.verification.status === "passed"
-      ? "All four implemented checks passed. This verifies these specific checks, not every possible ML flaw."
-      : "Verification failed. Review the notebook before relying on the repair.";
+    status === "passed"
+      ? "All seven implemented checks passed. This verifies these specific checks, not every possible ML flaw."
+      : status === "needs_review"
+        ? `The repair checks passed, but a person needs to decide: ${(value.needs_human_review || []).join(" ")}`
+        : "Verification failed. Review the notebook before relying on the repair.";
   $("conclusion").querySelector("p").textContent = summary;
   if (value.input_type === "uploaded")
     $("conclusion").querySelector("p").textContent +=

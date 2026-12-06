@@ -13,11 +13,15 @@ This initial implementation uses **deterministic agent roles and a fixed checkli
 It does not yet use LLMs, agent debate, information gain, or adaptive experiment selection.
 Those are planned research components, and no superiority claim is made.
 
-- Four synthetic scenarios: clean control, exact split overlap, a post-outcome input, and both flaws.
+- Seven synthetic scenarios: two clean controls (continuous and discrete features), copied
+  test records, near-copies, a declared post-outcome input, an undeclared label proxy, and a
+  combined case.
 - Five roles: data detective, method auditor, experiment agent, repair agent, verification agent.
 - Three classifiers: logistic regression, decision tree, and random forest.
 - Independent interventions and a combined repair, evaluated on the same test population.
-- Accuracy, balanced accuracy, F1, evidence, seed, and dependency versions in JSON reports.
+- Accuracy, balanced accuracy, F1 and bootstrap 95% intervals, evidence, seed, and
+  dependency versions in JSON reports.
+- A multi-seed benchmark command with t-intervals and a clean-control false-alarm count.
 - Tests and GitHub Actions on Python 3.11–3.14.
 
 ## Run locally
@@ -34,8 +38,13 @@ or on macOS/Linux with `source .venv/bin/activate`, then run:
 ```bash
 python -m pip install -e ".[dev]"
 python -m datacourt demo --scenario combined --model tree --seed 42 --output reports/demo.json
+python -m datacourt benchmark --seeds 0-9 --output reports/benchmark.json
 python -m pytest -q
 ```
+
+`demo` exits with 0 when verification passes, 2 when it needs human review, and 1 when
+it fails. `benchmark` runs every scenario and model over the given seeds (default `0-4`)
+and takes several minutes; narrow it with `--scenarios` and `--models`.
 
 If PowerShell blocks activation, use `.venv\Scripts\python.exe` in place of `python`.
 The demo uses generated data and requires no API key, dataset download, or paid service.
@@ -51,14 +60,14 @@ python -m datacourt gui
 
 Your browser opens **http://127.0.0.1:8765**. Keep the terminal open while using the app.
 On this workspace's Windows setup, you can also double-click **Start DataCourt.cmd**.
-The launcher finds either a `.venv` inside the repository or this workspace's existing environment.
+The launcher uses the `.venv` inside the repository.
 
 Choose a scenario, classifier, and seed, then click **Run investigation**. Five cute
 characters work at desks in the Agent Office, showing actual execution events and
 evidence from the Python workflow. Click a character to inspect its notebook.
 After the run, use **Replay walkthrough**, **Pause replay**, and **Next step** for a
 faculty demonstration. Replay uses recorded evidence and does not retrain models.
-Compare the four experiment cards and download the complete JSON report.
+Compare the experiment cards and download the complete JSON report.
 
 The office now includes typing hands, head movements, blinking, moving tools, and
 walking evidence handoffs. **Animate a recorded walkthrough after each run** is on
@@ -128,11 +137,30 @@ In the combined case, 120 test records are copied into training, and an extra fe
 copies the label as an intentionally invalid post-outcome input. The agents receive
 the arrays and availability metadata, without fault labels used to select repairs.
 
-The detective finds exact feature-row overlap. The auditor checks supplied feature
-availability metadata. The experiment agent retrains from scratch after each individual
-intervention. The repair agent drops unavailable columns and removes overlapping
-training rows. The verifier checks the resulting split and schema, preserves the test
-population, and reproduces the repaired metrics.
+The detective looks for training rows that match a test row on the features available at
+prediction time, within a tiny tolerance (1e-6 in standardized units), so rounding noise
+cannot hide a copy. It also measures how often training rows match *each other*. When
+identical rows are rare, every cross-split match is treated as a copy. When they are
+common (binary or categorical data), matches are only reported if they clearly exceed
+that chance rate, and rows are never removed automatically, because only record IDs can
+tell a copy from a different person with the same features.
+
+The auditor reads supplied availability metadata and also screens every feature on its
+own: a shallow tree trained on one feature is cross-validated on the training split, and
+a balanced accuracy of 0.97 or more marks a suspected label proxy. The best single real
+feature in the clean cases reaches about 0.84. Suspected proxies are tested by an extra
+experiment but never dropped automatically; a person must confirm them.
+
+The experiment agent retrains from scratch after each individual intervention and also
+compares the test score with 5-fold cross-validation on the training data. A test score
+far above cross-validation is reported as `optimistic_test_score`. The repair agent drops
+declared unavailable columns and removes copied training rows.
+
+The verifier runs two kinds of checks. Repair checks confirm the repair did its job (copies
+removed, declared inputs gone, test records unchanged, rerun reproduces). Independent
+checks look for evidence the repair cannot guarantee: overlap beyond chance, suspected
+proxies, and agreement with cross-validation. Status is `passed`, `needs_review` (an
+independent check failed), or `failed` (a repair check failed).
 
 A lower final score can be a more honest estimate. With two simultaneous flaws, removing
 one may leave the score unchanged because the other still reveals the answer.
@@ -144,7 +172,8 @@ Do not interpret every score decrease as proof of a cause.
 src/datacourt/cases.py       Synthetic cases and validated case schema
 src/datacourt/agents.py      Inspection, intervention, training, verification
 src/datacourt/workflow.py    Fixed-checklist orchestration and evidence report
-src/datacourt/cli.py         Command-line demo
+src/datacourt/cli.py         Command-line demo and benchmark
+src/datacourt/benchmark.py   Multi-seed runs with confidence intervals
 src/datacourt/gui.py         Local server with actual workflow event streaming
 src/datacourt/uploads.py     Inspected model loading and numeric CSV validation
 src/datacourt/web/           Animated office, evidence notebooks, replay, result cards
@@ -155,9 +184,12 @@ docs/                       Architecture, evaluation plan, six-week roadmap
 
 ## Limits
 
-The demo supports finite numeric features and binary labels only. Exact-row overlap
-does not cover near duplicates, entities, temporal leakage, or all data leakage.
-The auditor relies on trustworthy metadata; it does not discover arbitrary proxies.
+The demo supports finite numeric features and binary labels only. Overlap matching covers
+exact and near-exact copies, not entities, groups, temporal leakage, or all data leakage.
+Without record IDs it cannot remove copies from data where identical rows are common.
+The proxy screen only finds single features that predict the label almost perfectly;
+leaks spread across several features, or weaker proxies, can still pass. The
+cross-validation check catches some of those, but only large effects on a 300-row test set.
 Verification means the implemented checks passed, not that a model is universally valid.
 Removing contaminated training rows is a benchmark intervention, not an unbiased
 procedure for redesigning a real evaluation after viewing its holdout data.
