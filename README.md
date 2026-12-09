@@ -41,6 +41,31 @@ If PowerShell blocks activation, use `.venv\Scripts\python.exe` in place of `pyt
 The demo uses generated data and requires no API key, dataset download, or paid service.
 The package is local project code; it is not published to PyPI.
 
+## Open the animated GUI
+
+After installing, run:
+
+```bash
+python -m datacourt gui
+```
+
+Your browser opens **http://127.0.0.1:8765**. Keep the terminal open while using the app.
+On this workspace's Windows setup, you can also double-click **Start DataCourt.cmd**.
+The launcher finds either a `.venv` inside the repository or this workspace's existing environment.
+
+Choose a scenario, classifier, and seed, then click **Run investigation**. Five cute
+characters work at desks in the Agent Office, showing actual execution events and
+evidence from the Python workflow. Click a character to inspect its notebook.
+After the run, use **Replay walkthrough**, **Pause replay**, and **Next step** for a
+faculty demonstration. Replay uses recorded evidence and does not retrain models.
+Compare the four experiment cards and download the complete JSON report.
+
+The app runs locally with the Python standard library; no additional GUI dependency,
+API key, external image service, or internet connection is required after installation.
+Use `python -m datacourt gui --port 8766` if the default port is occupied, or
+`--no-browser` to start without opening a tab. Press Ctrl+C in the terminal to stop.
+The server binds only to loopback; this is a local demonstration app, not public hosting.
+
 ## What happens in the demo
 
 The generator creates 1,000 binary classification records and holds out 300 for evaluation.
@@ -65,6 +90,8 @@ src/datacourt/cases.py       Synthetic cases and validated case schema
 src/datacourt/agents.py      Inspection, intervention, training, verification
 src/datacourt/workflow.py    Fixed-checklist orchestration and evidence report
 src/datacourt/cli.py         Command-line demo
+src/datacourt/gui.py         Local server with actual workflow event streaming
+src/datacourt/web/           Animated office, evidence notebooks, replay, result cards
 tests/                      Clean controls, faults, repairs, reproducibility, CLI
 docs/                       Architecture, evaluation plan, six-week roadmap
 .github/workflows/tests.yml GitHub CI

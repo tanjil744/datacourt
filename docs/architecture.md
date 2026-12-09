@@ -25,6 +25,20 @@ The report separates structural evidence from measured score changes. A structur
 flaw can exist without a score change, particularly when flaws mask each other.
 Verification reruns training and checks invariants; it is scoped to these rules.
 
+## Local GUI
+
+`datacourt gui` starts a loopback-only Python server. The browser POSTs a validated
+scenario/model/seed configuration to `/api/run`. An optional workflow observer emits
+newline-delimited JSON events immediately around actual operations, including findings,
+experiment metrics, verification, and the final report. The regular terminal demo
+uses the same workflow without an observer and retains the same report format.
+
+The office characters and notebooks reflect those events. Replay is explicitly
+labeled as recorded evidence and never runs another experiment. All visuals are
+local SVG/CSS assets included in the Python wheel; there are no external font or
+image requests. The server allows only known assets, rejects cross-origin run
+requests, and admits one investigation at a time.
+
 ## Planned research extension
 
 Add typed hypotheses and candidate experiments, with predicted outcomes under each
