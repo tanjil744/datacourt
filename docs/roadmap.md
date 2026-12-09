@@ -17,6 +17,12 @@ The initial upload adapter now accepts supported fitted sklearn models plus nume
 train/test CSVs, with evaluation-only and separate refit experiments. Character
 movement and automatic labeled evidence playback are implemented in the local GUI.
 
+A midpoint review found that the baseline relied on metadata for leakage, used exact
+matching only, removed legitimate rows from discrete data, and verified mostly its own
+postconditions. These are fixed: near-copy matching with a chance-rate comparison, a
+label-proxy screen, a test-versus-CV check, two-tier verification with `needs_review`,
+bootstrap intervals, a multi-seed benchmark, and three new scenarios.
+
 Next implementation task: extend adapters to more preprocessing and data types,
 capture stronger split provenance, and add an untouched outer evaluation set.
 Keep commits focused and run `python -m pytest -q` before pushing.

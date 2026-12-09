@@ -34,7 +34,12 @@ class Case:
             raise ValueError("Unavailable features must exist in the schema")
 
 
-SCENARIOS = ("clean", "duplicates", "target-leakage", "combined")
+# The first four inject exactly what the detectors were first built for. The last three
+# were added after review: a perturbed copy, an undeclared leak, and a clean control with
+# naturally repeated feature rows, where exact matching used to raise false alarms.
+SCENARIOS = ("clean", "duplicates", "target-leakage", "combined",
+             "near-duplicates", "undeclared-proxy", "clean-discrete")
+CLEAN_SCENARIOS = ("clean", "clean-discrete")
 
 
 def make_case(scenario: str = "combined", seed: int = 42) -> Case:
@@ -44,6 +49,9 @@ def make_case(scenario: str = "combined", seed: int = 42) -> Case:
         n_samples=1000, n_features=10, n_informative=5, n_redundant=2,
         class_sep=0.8, flip_y=0.08, random_state=seed,
     )
+    if scenario == "clean-discrete":
+        # Binary indicators: distinct records often share the same feature vector.
+        x = (x > 0).astype(float)
     x_train, x_test, y_train, y_test = train_test_split(
         x, y, test_size=0.3, stratify=y, random_state=seed,
     )
@@ -58,11 +66,24 @@ def make_case(scenario: str = "combined", seed: int = 42) -> Case:
             features=(*case.features, "post_outcome_result"),
             unavailable_features=("post_outcome_result",),
         )
-    if scenario in ("duplicates", "combined"):
-        # Contaminate training with test records; keep the evaluation set fixed.
+    if scenario == "undeclared-proxy":
+        # Same kind of leak, but noisy, innocently named, and missing from the metadata.
+        rng = np.random.default_rng(seed)
         case = replace(
             case,
-            x_train=np.concatenate((case.x_train, case.x_test[:120])),
+            x_train=np.column_stack((case.x_train, case.y_train + rng.normal(0, 0.05, len(case.y_train)))),
+            x_test=np.column_stack((case.x_test, case.y_test + rng.normal(0, 0.05, len(case.y_test)))),
+            features=(*case.features, "account_status"),
+        )
+    if scenario in ("duplicates", "combined", "near-duplicates"):
+        # Contaminate training with test records; keep the evaluation set fixed.
+        copies = case.x_test[:120]
+        if scenario == "near-duplicates":
+            # Tiny perturbation, as from re-export or float rounding. Exact matching misses it.
+            copies = copies + np.random.default_rng(seed).normal(0, 1e-9, copies.shape)
+        case = replace(
+            case,
+            x_train=np.concatenate((case.x_train, copies)),
             y_train=np.concatenate((case.y_train, case.y_test[:120])),
         )
     return case
