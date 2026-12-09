@@ -68,7 +68,9 @@ view. Your operating system's reduced-motion preference is also respected.
 
 ## Test your own model
 
-Choose **Case source → Your model and CSVs** in the GUI. Select a fitted `.skops`
+Click **Upload my ML model** at the top of the GUI, or open
+**http://127.0.0.1:8765/#upload** directly. You can also select
+**Case source → Your model and CSVs**. Select a fitted `.skops`
 model, a training CSV, and a test CSV. Enter the exact target-column name and,
 optionally, list feature names unavailable at prediction time (one per line).
 Then click **Run investigation**.

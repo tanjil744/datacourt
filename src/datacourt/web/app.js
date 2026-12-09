@@ -443,6 +443,8 @@ function setRunning(value) {
   running = value;
   for (const id of [
     "inputMode",
+    "openUploadButton",
+    "openDemoButton",
     "scenario",
     "model",
     "seed",
@@ -532,14 +534,12 @@ $("runForm").addEventListener("submit", async (event) => {
         retrain: $("refitUploaded").checked,
       };
     }
-    document
-      .querySelector(".workspace")
-      .scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "start",
-      });
+    document.querySelector(".workspace").scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
     const response = await fetch(
       $("inputMode").value === "upload" ? "/api/upload-run" : "/api/run",
       {
@@ -717,13 +717,38 @@ fetch("/api/health")
     );
   });
 
-$("inputMode").addEventListener("change", () => {
+function showInputMode(scroll = false) {
   const upload = $("inputMode").value === "upload";
   $("uploadPanel").hidden = !upload;
   $("scenario").closest("label").hidden = upload;
   $("model").closest("label").hidden = upload;
   $("caseNote").hidden = upload;
+  $("openUploadButton").setAttribute("aria-pressed", String(upload));
+  $("openDemoButton").setAttribute("aria-pressed", String(!upload));
+  history.replaceState(null, "", upload ? "#upload" : location.pathname);
+  if (scroll)
+    (upload ? $("uploadPanel") : $("runForm")).scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+}
+$("inputMode").addEventListener("change", () => showInputMode());
+$("openUploadButton").addEventListener("click", () => {
+  $("inputMode").value = "upload";
+  showInputMode(true);
 });
+$("openDemoButton").addEventListener("click", () => {
+  $("inputMode").value = "demo";
+  showInputMode(true);
+});
+window.addEventListener("hashchange", () => {
+  $("inputMode").value = location.hash === "#upload" ? "upload" : "demo";
+  showInputMode(true);
+});
+$("inputMode").value = location.hash === "#upload" ? "upload" : "demo";
+showInputMode(location.hash === "#upload");
 $("characterMotion").addEventListener("change", () =>
   $("office").classList.toggle("motion-off", !$("characterMotion").checked),
 );

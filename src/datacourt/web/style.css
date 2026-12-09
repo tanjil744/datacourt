@@ -1741,3 +1741,16 @@ dialog .primary {
 .upload-submit {
   padding: 0 24px 8px;
 }
+.source-shortcuts {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.source-shortcuts button {
+  min-height: 44px;
+}
+#uploadPanel,
+#runForm {
+  scroll-margin-top: 20px;
+}
