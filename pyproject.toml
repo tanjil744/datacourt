@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "datacourt"
 version = "0.1.0"
 description = "Reproducible agents for investigating tabular ML experiments"
+authors = [{name = "Md Tanjil Rahman"}]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26,<3", "scikit-learn>=1.5,<2", "skops>=0.16,<0.17"]

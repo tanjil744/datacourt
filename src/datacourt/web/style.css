@@ -1755,6 +1755,16 @@ dialog .primary {
   flex-wrap: wrap;
   margin-top: 18px;
 }
+.project-credit {
+  margin: 0 0 12px;
+  color: #655580;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.project-credit strong {
+  color: #45375e;
+  font-weight: 700;
+}
 .source-shortcuts button {
   min-height: 44px;
 }

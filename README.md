@@ -1,11 +1,17 @@
 # DataCourt
 
+**A research project by Md Tanjil Rahman.**
+
 **Investigate suspicious machine-learning results through evidence and controlled experiments.**
 
 DataCourt is a course research project: a team of agents identifies possible flaws in a
 tabular classification experiment, tests interventions, applies a repair, and reruns checks.
 The research question is whether selecting experiments that distinguish competing
 explanations can improve diagnosis and repair under a compute budget.
+
+## Project credit
+
+**Project owner: Md Tanjil Rahman** ([tanjil744](https://github.com/tanjil744)).
 
 ## Current milestone: reproducible baseline
 
