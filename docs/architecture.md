@@ -47,3 +47,19 @@ cost, update beliefs after observing results, and stop under a fixed budget. Thi
 design is proposed, not implemented or validated. LLM providers should sit behind
 an adapter and emit structured proposals; only allowlisted experiment functions
 should execute. Agents should not run arbitrary generated Python.
+
+## Uploaded-model cases
+
+The bounded `/api/upload-run` route inspects skops types and validates two numeric
+CSV splits before diagnosis. Only supported built-in classifiers and StandardScaler
+pipelines are accepted. The sklearn Cython Tree type is specifically trusted; other
+unknown types are rejected before construction. Pickle, joblib and uploaded Python
+code are never executed. Files remain in memory and are not saved in the repository.
+
+Evaluation-only runs score the supplied fitted model and propose changes. They use
+`evaluation_only` status and never claim verified repairs. Optional refit experiments
+clone the model configuration and compare with a separate refit baseline. The
+original fitted state remains unchanged, and its training provenance is unverified.
+
+Character animations respond to observed workflow stages. Automatic slow playback
+is explicitly labeled as recorded evidence, rather than as ongoing computation.

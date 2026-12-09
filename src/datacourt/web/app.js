@@ -69,6 +69,7 @@ const agents = [
 ];
 const experimentNames = {
   baseline: "Original pipeline",
+  uploaded: "Uploaded fitted model",
   remove_overlap: "Remove overlap",
   drop_unavailable: "Remove outcome feature",
   repaired: "Combined repair",
@@ -122,8 +123,8 @@ function character(agent, desk = true) {
     accessory =
       '<path d="m84 55 12 4v12c-2 7-8 10-12 12-5-3-11-6-12-12V59z" fill="#e1f1eb" stroke="#628f85" stroke-width="2"/><path d="m78 68 4 4 8-9" fill="none" stroke="#55947e" stroke-width="3" stroke-linecap="round"/>';
   const face =
-    '<ellipse cx="52" cy="39" rx="2.5" ry="3.5" fill="#344057"/><ellipse cx="75" cy="39" rx="2.5" ry="3.5" fill="#344057"/><path d="M60 48q4 5 8 0" fill="none" stroke="#596078" stroke-width="1.7" stroke-linecap="round"/><ellipse cx="45" cy="47" rx="4" ry="2" fill="#eaa4a4" opacity=".55"/><ellipse cx="82" cy="47" rx="4" ry="2" fill="#eaa4a4" opacity=".55"/>';
-  return `<svg viewBox="0 0 128 112" aria-hidden="true"><ellipse cx="64" cy="103" rx="54" ry="7" fill="#aab4ca" opacity=".23"/><path d="M45 58h38v27H45z" fill="#8b94ae"/><g class="character">${ears}<rect x="43" y="57" width="42" height="30" rx="15" fill="${c}"/>${head}${face}<path d="M61 64v10h6V64" fill="#f2f4f9"/>${accessory}</g>${desk ? '<path d="M17 84v20m94-20v20" stroke="#9cacc6" stroke-width="5" stroke-linecap="round"/><rect x="9" y="77" width="110" height="9" rx="4" fill="#b6c3d8"/><rect x="9" y="75" width="110" height="7" rx="4" fill="#f9fbff"/><rect x="43" y="57" width="40" height="23" rx="3" fill="#71849f"/><rect x="47" y="60" width="32" height="17" rx="1" fill="#364b68"/><path class="screen-lines" d="M51 65h12m-12 4h21m-21 4h15" stroke="#a5d9cc" stroke-width="1.5"/><rect x="94" y="65" width="9" height="11" rx="2" fill="#e3bd98"/><path d="M103 68h3v5h-3" fill="none" stroke="#d2aa85" stroke-width="1.5"/>' : ""}</svg>`;
+    '<ellipse class="eye" cx="52" cy="39" rx="2.5" ry="3.5" fill="#344057"/><ellipse class="eye" cx="75" cy="39" rx="2.5" ry="3.5" fill="#344057"/><path d="M60 48q4 5 8 0" fill="none" stroke="#596078" stroke-width="1.7" stroke-linecap="round"/><ellipse cx="45" cy="47" rx="4" ry="2" fill="#eaa4a4" opacity=".55"/><ellipse cx="82" cy="47" rx="4" ry="2" fill="#eaa4a4" opacity=".55"/>';
+  return `<svg viewBox="0 0 128 112" aria-hidden="true"><ellipse cx="64" cy="103" rx="54" ry="7" fill="#aab4ca" opacity=".23"/><path d="M45 58h38v27H45z" fill="#8b94ae"/><g class="character"><g class="legs"><path class="leg-left" d="M54 81v16h-6" fill="none" stroke="#64758e" stroke-width="6" stroke-linecap="round"/><path class="leg-right" d="M74 81v16h6" fill="none" stroke="#64758e" stroke-width="6" stroke-linecap="round"/></g>${ears}<rect x="43" y="57" width="42" height="30" rx="15" fill="${c}"/><g class="head">${head}${face}</g><path d="M61 64v10h6V64" fill="#f2f4f9"/><g class="agent-tool">${accessory}</g><ellipse class="hand hand-left" cx="38" cy="69" rx="7" ry="5" fill="${c}"/><ellipse class="hand hand-right" cx="89" cy="69" rx="7" ry="5" fill="${c}"/></g>${desk ? '<path d="M17 84v20m94-20v20" stroke="#9cacc6" stroke-width="5" stroke-linecap="round"/><rect x="9" y="77" width="110" height="9" rx="4" fill="#b6c3d8"/><rect x="9" y="75" width="110" height="7" rx="4" fill="#f9fbff"/><rect x="43" y="57" width="40" height="23" rx="3" fill="#71849f"/><rect x="47" y="60" width="32" height="17" rx="1" fill="#364b68"/><path class="screen-lines" d="M51 65h12m-12 4h21m-21 4h15" stroke="#a5d9cc" stroke-width="1.5"/><rect x="94" y="65" width="9" height="11" rx="2" fill="#e3bd98"/><path d="M103 68h3v5h-3" fill="none" stroke="#d2aa85" stroke-width="1.5"/>' : ""}</svg>`;
 }
 function element(tag, className, text) {
   const el = document.createElement(tag);
@@ -147,6 +148,17 @@ for (const a of agents) {
   station.setAttribute("aria-label", `${a.name}, ${a.role}. Inspect work.`);
   station.innerHTML = character(a);
   station.append(
+    element(
+      "span",
+      "work-bubble",
+      {
+        data_detective: "Scanning records",
+        method_auditor: "Reviewing features",
+        experiment_agent: "Testing the model",
+        repair_agent: "Preparing repairs",
+        verification_agent: "Checking evidence",
+      }[a.id],
+    ),
     element("span", "state-pin", "·"),
     element("span", "station-label", a.name),
     element("span", "station-role", a.role),
@@ -173,6 +185,10 @@ function renderFollow() {
   $("followButton").setAttribute("aria-pressed", String(follow));
 }
 function renderStations() {
+  $("office").classList.toggle(
+    "investigating",
+    running || (replaying && replayIndex < events.length),
+  );
   for (const a of agents) {
     const event = latest[a.id],
       state = event?.state || "waiting";
@@ -209,6 +225,18 @@ function renderProfile() {
     ? "What I’m working on"
     : "Meet your investigators";
   $("agentDescription").textContent = a.description;
+  if (runConfig?.input_type === "uploaded" && !runConfig.retrain) {
+    const descriptions = {
+      experiment_agent:
+        "I evaluate the fitted model exactly as uploaded. No training is performed in evaluation-only mode.",
+      repair_agent:
+        "I propose changes based on the supplied data. Repairs are not executed in evaluation-only mode.",
+      verification_agent:
+        "I repeat inference and review the evidence. Original training and repair correctness remain unverified.",
+    };
+    if (descriptions[a.id])
+      $("agentDescription").textContent = descriptions[a.id];
+  }
   $("agentStatus").textContent = !event
     ? "On standby"
     : event.state === "done"
@@ -254,24 +282,47 @@ function renderProfile() {
       const li = element("li");
       li.append(
         element("span", "", passed ? "✓" : "✕"),
-        document.createTextNode(checkNames[key]),
+        document.createTextNode(checkNames[key] || key),
       );
       list.append(li);
     }
     $("agentEvidence").append(list);
   }
+  if (data.proposal)
+    $("agentEvidence").append(
+      element(
+        "div",
+        "evidence-detail",
+        data.proposal.length
+          ? data.proposal.join(". ")
+          : "No repair proposed for the two supported flaw types.",
+      ),
+    );
 }
 
 function renderScores() {
   $("scoreCards").replaceChildren();
-  for (const name of Object.keys(experimentNames)) {
+  const names = ["baseline", "remove_overlap", "drop_unavailable", "repaired"];
+  if (displayedExperiments.uploaded || report?.input_type === "uploaded")
+    names.unshift("uploaded");
+  $("scoreCards").classList.toggle("has-upload", names.length === 5);
+  for (const name of names) {
     const exp = displayedExperiments[name];
     const card = element(
       "article",
       `score-card${name === "repaired" ? " final" : ""}`,
     );
-    const label = element("div", "score-label", experimentNames[name]);
-    if (name === "repaired") label.append(element("span", "", "REPAIRED"));
+    const label = element(
+      "div",
+      "score-label",
+      name === "baseline" &&
+        (report?.input_type === "uploaded" ||
+          runConfig?.input_type === "uploaded")
+        ? "Refit baseline"
+        : experimentNames[name],
+    );
+    if (name === "repaired" && exp)
+      label.append(element("span", "", "REPAIRED"));
     card.append(label);
     const value = element(
       "div",
@@ -289,7 +340,10 @@ function renderScores() {
     if (exp)
       foot = `Balanced: ${percentage(exp.metrics.balanced_accuracy)} · F1: ${exp.metrics.f1.toFixed(3)}`;
     else if (report && !running && !replaying)
-      foot = "Not needed for this case";
+      foot =
+        report.verification.status === "evaluation_only"
+          ? "Not run · evaluation only"
+          : "Not needed for this case";
     card.append(element("p", "score-foot", foot));
     $("scoreCards").append(card);
   }
@@ -315,6 +369,15 @@ function showEvent(event) {
   if (event.data.experiment)
     displayedExperiments[event.data.experiment.name] = event.data.experiment;
   if (event.state === "done") {
+    const station = document.querySelector(
+      `.station[data-agent="${event.agent}"]`,
+    );
+    if (station) {
+      station.classList.remove("handoff-walk");
+      void station.offsetWidth;
+      station.classList.add("handoff-walk");
+      setTimeout(() => station.classList.remove("handoff-walk"), 1100);
+    }
     $("handoff").classList.remove("delivering");
     void $("handoff").offsetWidth;
     $("handoff").classList.add("delivering");
@@ -326,18 +389,29 @@ function showEvent(event) {
   renderScores();
 }
 function finishPresentation(value) {
+  if (value.verification.status === "evaluation_only") {
+    $("caseFolder").firstChild.textContent = "i";
+    $("conclusion").querySelector("p").textContent =
+      `Your fitted model scored ${percentage(value.experiments[0].metrics.accuracy)} on your test CSV. ${value.findings.length} supported structural flaw(s) found in the supplied data. Repairs were proposed only; original training provenance and repair correctness were not verified.`;
+    return;
+  }
   $("caseFolder").firstChild.textContent =
     value.verification.status === "passed" ? "✓" : "!";
   const before = value.experiments[0].metrics.accuracy,
     after = value.experiments.at(-1).metrics.accuracy;
   let summary = value.findings.length
     ? `The team found ${value.findings.length} structural flaw${value.findings.length === 1 ? "" : "s"}. Accuracy changed from ${percentage(before)} to ${percentage(after)} after repair. `
-    : "Clean control: neither supported flaw was detected. ";
+    : value.input_type === "uploaded"
+      ? "Neither supported flaw was detected in your CSVs. "
+      : "Clean control: neither supported flaw was detected. ";
   summary +=
     value.verification.status === "passed"
       ? "All four implemented checks passed. This verifies these specific checks, not every possible ML flaw."
       : "Verification failed. Review the notebook before relying on the repair.";
   $("conclusion").querySelector("p").textContent = summary;
+  if (value.input_type === "uploaded")
+    $("conclusion").querySelector("p").textContent +=
+      " Intervention comparisons use the refit baseline; uploaded-model performance is shown separately. Original training provenance remains unverified.";
 }
 function resetDisplay() {
   latest = {};
@@ -367,8 +441,24 @@ function setRunState(text, style) {
 }
 function setRunning(value) {
   running = value;
-  for (const id of ["scenario", "model", "seed"]) $(id).disabled = value;
+  for (const id of [
+    "inputMode",
+    "scenario",
+    "model",
+    "seed",
+    "modelFile",
+    "trainFile",
+    "testFile",
+    "targetColumn",
+    "unavailableColumns",
+    "refitUploaded",
+  ])
+    $(id).disabled = value;
   $("runButton").disabled = value;
+  $("uploadRunButton").disabled = value;
+  $("uploadRunButton").textContent = value
+    ? "Team is investigating…"
+    : "Run my model";
   $("runButton").textContent = value
     ? "Team is investigating…"
     : "Run investigation";
@@ -405,11 +495,65 @@ $("runForm").addEventListener("submit", async (event) => {
   $("playbackHint").textContent =
     "Events arrive from the Python agents as they work.";
   try {
-    const response = await fetch("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(runConfig),
-    });
+    if ($("inputMode").value === "upload") {
+      const modelFile = $("modelFile").files[0],
+        trainFile = $("trainFile").files[0],
+        testFile = $("testFile").files[0];
+      if (!modelFile || !trainFile || !testFile)
+        throw new Error(
+          "Choose a .skops model, a training CSV and a test CSV.",
+        );
+      if (
+        modelFile.size > 10 * 1024 * 1024 ||
+        trainFile.size > 2 * 1024 * 1024 ||
+        testFile.size > 2 * 1024 * 1024
+      )
+        throw new Error(
+          "File limits: 10 MB for the model and 2 MB for each CSV.",
+        );
+      const encoded = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = () =>
+          reject(new Error("Could not read the model file."));
+        reader.readAsDataURL(modelFile);
+      });
+      runConfig = {
+        model_name: modelFile.name,
+        model_base64: encoded,
+        train_csv: await trainFile.text(),
+        test_csv: await testFile.text(),
+        target: $("targetColumn").value.trim(),
+        unavailable_features: $("unavailableColumns")
+          .value.split(/\r?\n/)
+          .map((x) => x.trim())
+          .filter(Boolean),
+        seed: Number($("seed").value),
+        retrain: $("refitUploaded").checked,
+      };
+    }
+    document
+      .querySelector(".workspace")
+      .scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
+    const response = await fetch(
+      $("inputMode").value === "upload" ? "/api/upload-run" : "/api/run",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(runConfig),
+      },
+    );
+    if (runConfig.model_base64)
+      runConfig = {
+        input_type: "uploaded",
+        retrain: runConfig.retrain,
+        seed: runConfig.seed,
+      };
     if (!response.ok) {
       const failure = await response.json();
       throw new Error(failure.error || "The run could not start.");
@@ -444,6 +588,7 @@ $("runForm").addEventListener("submit", async (event) => {
     renderScores();
   } catch (error) {
     setError(error.message);
+    $("error").scrollIntoView({ block: "center" });
     setRunState("Run interrupted");
     for (const a of agents) {
       if (latest[a.id]?.state === "working" || latest[a.id]?.state === "result")
@@ -453,6 +598,7 @@ $("runForm").addEventListener("submit", async (event) => {
   } finally {
     setRunning(false);
     renderScores();
+    if (report && $("autoWalkthrough").checked) startReplay(true);
   }
 });
 
@@ -557,13 +703,36 @@ fetch("/api/health")
     if (!response.ok) throw new Error();
     return response.json();
   })
-  .then(() => {
+  .then((health) => {
+    $("runtimeVersion").textContent =
+      health.sklearn_version || "see your Python environment";
     $("connection").textContent = "Python engine connected";
     $("runButton").disabled = false;
+    $("uploadRunButton").disabled = false;
   })
   .catch(() => {
     $("connection").textContent = "Engine disconnected";
     setError(
       "The Python engine is unavailable. Restart DataCourt and reload this page.",
     );
+  });
+
+$("inputMode").addEventListener("change", () => {
+  const upload = $("inputMode").value === "upload";
+  $("uploadPanel").hidden = !upload;
+  $("scenario").closest("label").hidden = upload;
+  $("model").closest("label").hidden = upload;
+  $("caseNote").hidden = upload;
+});
+$("characterMotion").addEventListener("change", () =>
+  $("office").classList.toggle("motion-off", !$("characterMotion").checked),
+);
+for (const id of ["modelFile", "trainFile", "testFile"])
+  $(id).addEventListener("change", () => {
+    const chosen = ["modelFile", "trainFile", "testFile"]
+      .map((key) => $(key).files[0]?.name)
+      .filter(Boolean);
+    $("uploadSummary").textContent = chosen.length
+      ? `${chosen.length}/3 files selected: ${chosen.join(" · ")}`
+      : "Choose your three files, then use Run investigation above.";
   });

@@ -8,7 +8,8 @@ from datacourt.agents import DataDetective, MethodAuditor, ExperimentAgent, Repa
 from datacourt.cases import Case
 
 
-def investigate(case: Case, model: str = "tree", on_event: Callable[[dict], None] | None = None) -> dict:
+def investigate(case: Case, model: str = "tree", on_event: Callable[[dict], None] | None = None,
+                *, estimator=None, upload_metadata=None, retrain=True) -> dict:
     """Run the baseline; observers receive evidence only as each real operation completes."""
     sequence = 0
 
@@ -32,7 +33,36 @@ def investigate(case: Case, model: str = "tree", on_event: Callable[[dict], None
     overlap = "train_test_overlap" in codes
     unavailable = "unavailable_features" in codes
     experiments = []
-    evaluator, repairer = ExperimentAgent(), RepairAgent()
+    evaluator, repairer = ExperimentAgent(estimator), RepairAgent()
+    uploaded_evaluation = None
+    if estimator is not None:
+        emit("experiment_agent", "working", "Evaluating the uploaded fitted model without changing it.")
+        uploaded_evaluation = {"name": "uploaded", "interventions": [],
+                               "metrics": evaluator.evaluate_fitted(case, estimator)}
+        emit("experiment_agent", "result", "Uploaded model evaluated on your test records.", experiment=uploaded_evaluation)
+        if not retrain:
+            emit("experiment_agent", "done", "Evaluation-only run: no model was retrained.")
+            emit("repair_agent", "working", "Preparing a repair proposal from the observed data flaws.")
+            proposal = (["Remove declared unavailable inputs"] if unavailable else []) + (
+                ["Redesign the split to remove exact overlap"] if overlap else [])
+            emit("repair_agent", "done", "Repair proposal only; no repair has been executed.", proposal=proposal)
+            emit("verification_agent", "working", "Checking that repeated inference produces the same metrics.")
+            repeated = evaluator.evaluate_fitted(case, estimator)
+            verification = {"status": "evaluation_only", "checks": {
+                "rerun_matches": repeated == uploaded_evaluation["metrics"]},
+                "remaining_findings": [asdict(item) for item in findings],
+                "scope": "Inference was checked. Model training provenance and repairs were not verified."}
+            emit("verification_agent", "done", "Evaluation reviewed. Repair verification was not run.", verification=verification)
+            report = {"schema_version": 1, "case": case.name, "seed": case.seed,
+                      "model": model, "strategy": "uploaded_evaluation_only",
+                      "environment": {name: version(name) for name in ("numpy", "scikit-learn", "skops", "datacourt")},
+                      "input_type": "uploaded", "upload": upload_metadata,
+                      "findings": [asdict(item) for item in findings], "experiments": [uploaded_evaluation],
+                      "repair_proposal": proposal, "verification": verification,
+                      "interpretation": "Metrics use the fitted model as uploaded. The supplied training CSV "
+                      "is audited as declared; its relationship to the original model cannot be proven."}
+            emit("office", "complete", "Uploaded-model evaluation complete.", report=report)
+            return report
     emit("experiment_agent", "working", "Training the original pipeline.")
     baseline = evaluator.evaluate(case, model)
     experiments.append({"name": "baseline", "interventions": [], "metrics": baseline})
@@ -56,7 +86,7 @@ def investigate(case: Case, model: str = "tree", on_event: Callable[[dict], None
                         "accuracy_delta_from_baseline": final["accuracy"] - baseline["accuracy"]})
     emit("repair_agent", "done", "Repaired pipeline evaluated.", experiment=experiments[-1])
     emit("verification_agent", "working", "Checking the repair and rerunning training independently.")
-    verification = VerificationAgent().verify(case, repaired, model, final)
+    verification = VerificationAgent().verify(case, repaired, model, final, evaluator=evaluator)
     emit("verification_agent", "done", "Verification complete.", verification=verification)
     report = {
         "schema_version": 1, "case": case.name, "seed": case.seed, "model": model,
@@ -69,5 +99,13 @@ def investigate(case: Case, model: str = "tree", on_event: Callable[[dict], None
             "synthetic case. No decrease does not rule out a structural flaw: another flaw may "
             "mask it. Repairs can also remove training data. No general causal claim is made.",
     }
+    if estimator is not None:
+        report.update(input_type="uploaded", upload=upload_metadata, uploaded_evaluation=uploaded_evaluation)
+        report["environment"]["skops"] = version("skops")
+        report["interpretation"] = (
+            "Uploaded-model metrics use its existing fitted state. All other experiments train fresh "
+            "copies of its configuration on the supplied CSVs; unset random_state values use the run "
+            "seed, n_jobs uses one CPU, and pipeline caching is disabled. Scores after intervention must be compared with the refit "
+            "baseline, not with the originally uploaded model. Original training provenance is unverified.")
     emit("office", "complete", "Investigation complete.", report=report)
     return report
